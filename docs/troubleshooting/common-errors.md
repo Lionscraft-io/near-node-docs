@@ -1,4 +1,3 @@
----
 id: common-errors
 title: Common Node Errors and Solutions
 sidebar_label: Common Node Errors and Solutions
@@ -52,6 +51,17 @@ Cause: Potentially use a wrong nearcore release.
 
 Solution: Fix the nearcore release: https://github.com/near/nearcore/releases, and please also check the details on the node setup.
 
+***My node shows "ERROR sync: error applying state sync response err=Other("Unexpected state response (wrong sender)")"***
+
+Cause: This error typically occurs when attempting to use a manually downloaded snapshot that is either too old, corrupted, or incompatible with your `neard` version. The node detects that the state provided by the snapshot does not align with the expected network state or sender.
+
+Solution:
+1.  **Use Epoch Sync:** The recommended approach is to use Epoch Sync to sync from genesis as it's more reliable.
+2.  **Obtain a Fresh Snapshot:** If using snapshots, ensure you download the absolute latest available snapshot from a trusted source. Verify its creation timestamp.
+3.  **Verify `neard` Version:** Ensure your `neard` binary version is compatible with the snapshot's creation period.
+4.  **Clear Data Folder:** Start with an empty `~/.near/data` folder before extracting the snapshot.
+5.  **Disable Epoch Sync for Bootstrapping:** When using a manual snapshot, set `"disable_epoch_sync_for_bootstrapping": true` in your `config.json` to prevent conflicts.
+
 ***My node is stuck on a block.***
 
 Cause: This usually occurs in the beginning of an epoch, where the block processing time may increase.
@@ -98,9 +108,9 @@ Solution: Be fully synced, Wait 2 epochs and then ping again.
 
 ***When the main node failsover to the backup node, the back node is having issues and is falling behind and missing all blocks.***
 
-Cause: This issue happens frequently due to the config.json in the backup node isn’t set up properly.
+Cause: This issue happens frequently due to the `config.json` in the backup node isn’t set up properly.
 
-Solution: The backup node should track all shards. The default config.json during initialization has `"tracked_shards": []`. Please update the `config.json` to include `"tracked_shards": [0]` in both the primary and backup node. You must make this update to both the primary node and backup node.
+Solution: The backup node should track all shards. The default `config.json` during initialization has `"tracked_shards": []`. Please update the `config.json` to include `"tracked_shards": [0]` in both the primary and backup node. You must make this update to both the primary node and backup node.
 
 
 ***My node sends many request and has memory usage spike.***
@@ -118,9 +128,11 @@ Solution: Restart the node.
 
 ***My node shows inconsistent DB State or DB Not Found.***
 
-Cause: Inconsistent DB state, DB not found are usually related to corrupt state (see above).
+Cause: Inconsistent DB state, DB not found errors are usually related to corrupt state (see above). However, during state or block syncing, 'DB Not Found' errors related to garbage collection (e.g., 'DB Not Found Error: epoch block: HWx4c585duvsLQRUM2yQgGaYpDHFnV1ncYSwGKWT1tvg') are benign and can be safely ignored.
 
-Solution: Depending on the severity of issue, the node can be restarted to solve for an inconsistent state. If more severe, the node may have to download the latest snapshot and restart.
+Solution:
+
+Depending on the severity of issue, the node can be restarted to solve for an inconsistent state. If more severe, the node may have to download the latest snapshot and restart. If the 'DB Not Found' error explicitly mentions garbage collection and the node continues syncing successfully, no action is required.
 
 
 ***My node is missed blocks in the beginning of epochs.***
