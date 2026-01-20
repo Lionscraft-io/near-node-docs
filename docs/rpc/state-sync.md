@@ -18,30 +18,7 @@ Pagoda provides state dumps for every shard of every epoch since the release of
 `1.36.0-rc.1` for testnet and `1.36.0` for mainnet.
 
 ## Enable State Sync
-
-The main option you need is `state_sync_enabled`, and then specify how to get
-the state parts provided by Pagoda in the option `state_sync`.
-
-The following snippet is included in the reference `config.json` file and
-provides access to the state of every shard every epoch:
-
-```json
-"state_sync_enabled": true,
-"state_sync": {
-  "sync": {
-    "ExternalStorage": {
-      "location": {
-        "GCS": {
-          "bucket": "state-parts",
-        }
-      },
-      "num_concurrent_requests": 4,
-      "num_concurrent_requests_during_catchup": 4,
-    }
-  }
-}
-```
-
+**Important Note:** For recent `neard` versions, the `state_sync` configuration block is no longer included by default in generated `config.json` files. This change was implemented to primarily leverage peer synchronization for faster node bootstrapping and ongoing operation. If you wish to explicitly enable State Sync from external storage (e.g., from Pagoda state dumps), you will need to manually add the `state_sync_enabled` and `state_sync` configuration blocks to your `config.json` file. The main option you need is `state_sync_enabled`, and then specify how to get the state parts provided by Pagoda in the option `state_sync`. The following snippet provides access to the state of every shard every epoch:
 ## Reference `config.json` file
 
 Run the following command to download the reference `config.json` file:
