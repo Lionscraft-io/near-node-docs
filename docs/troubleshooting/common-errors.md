@@ -1,4 +1,3 @@
----
 id: common-errors
 title: Common Node Errors and Solutions
 sidebar_label: Common Node Errors and Solutions
@@ -109,6 +108,37 @@ Cause: This is infrequently observed but sometimes happens. A node starts to sen
 
 Solution: Restart the node.
 
+### Validator Node Sync Issues Post-Upgrade (Chain Error(InvalidChunkHeight) / Node has not caught up yet)
+
+**Problem:** After upgrading a validator node (especially for newly assigned shard producers), the node may get stuck syncing and log errors such as `WARN chunks: Error processing partial encoded chunk: ChainError(InvalidChunkHeight)` and `ERROR near: Unwrap error: Other: Node has not caught up yet`. Additionally, logs might repeatedly show `INFO near_client::info: Catchup Status - shard sync status: Shard X done, next blocks to catch up: done sync_hash=... sync_height=...` for prolonged periods, even when the node is stuck.
+
+**Causes:**
+*   **Incomplete or Corrupt State:** The node's database or state for a specific shard might have become inconsistent or corrupted during the upgrade or due to an unexpected shutdown. This is particularly relevant for shard producers.
+
+*   **Network or Peer Issues:** The node might be struggling to receive chunk data for its assigned shard from peers, leading to `InvalidChunkHeight` if expected chunks are missing or malformed.
+
+*   **Catchup State Misinterpretation:** If the `Shard X done` message is repeating for days while the node is stuck at a particular block, it suggests an internal inconsistency where the client believes the shard is caught up, but cannot advance the chain due to other issues.
+
+**Solutions / Troubleshooting:**
+
+1.  **Verify Node Status & Version:** Ensure the `nearcore` binary is the correct version for the network and that the upgrade was successful.
+2.  **Check `config.json`:** Confirm the `tracked_shards` configuration, especially if the node is a shard producer.
+3.  **Review Debug Pages:**
+    *   Access `/debug/sync` (refer to [Debug RPC and Debug Pages](/docs/validator/debug-rpc-and-debug-pages)) to get a detailed view of header sync, block sync, and catchup status. Look for anomalies in blocks remaining or shard catchup.
+
+*   Access `/debug/chain_chunk` (refer to [Debug RPC and Debug Pages](/docs/validator/debug-rpc-and-debug-pages)) to inspect individual chunks and blocks, checking when chunks were requested, downloaded, and processed. This can help pinpoint if specific chunks are consistently failing.
+4.  **Log Analysis:** A continuously repeating `Shard X done` log message while the node is stuck indicates a potential issue where the client believes the shard is processed but cannot progress. This is often linked to underlying `InvalidChunkHeight` errors.
+5.  **Restart Node:** A simple restart can sometimes resolve temporary network or state inconsistencies.
+6.  **Snapshot Recovery (Severe Cases):** If the node remains stuck or repeatedly logs `ChainError(InvalidChunkHeight)`, it may indicate a deeper corruption.
+
+*   Stop the node.
+
+*   Remove Data Directory: `rm -Rf ~/.near/<NETWORK_ID>/data`
+    *   Download Latest Snapshot: Follow instructions in [Syncing Data with Snapshot](/docs/validator/guide#sync-data-with-snapshot) or similar guides. This will resync the node from a known good state.
+
+*   Restart the node.
+7.  **Monitor Peers:** Ensure adequate and healthy peers, as connectivity issues can exacerbate sync problems. Refer to the "My node does not have enough peers" section in this document.
+
 ***What are the causes of a node’s corrupt state?***
 
 - Late upgrade due to a different protocol version transition
@@ -118,10 +148,15 @@ Solution: Restart the node.
 
 ***My node shows inconsistent DB State or DB Not Found.***
 
-Cause: Inconsistent DB state, DB not found are usually related to corrupt state (see above).
+Cause: Inconsistent DB state, DB not found are usually related to a corrupt state (see above). This can manifest as an endless synchronization loop, where the node constantly downloads blocks but never completes syncing, with disk usage fluctuating (e.g., increasing significantly, then decreasing as data is deleted). This specific behavior often indicates a severely corrupted database, potentially due to an interrupted database migration.
 
-Solution: Depending on the severity of issue, the node can be restarted to solve for an inconsistent state. If more severe, the node may have to download the latest snapshot and restart.
+Solution:
+1.  **Initial Attempt (for minor inconsistencies):** Restart the node.
+2.  **For Persistent or Severe Issues (e.g., endless sync loop, disk usage cycling):** Your database may be corrupted, possibly due to an interrupted database migration.
 
+*   **Check for interrupted database migration:** Refer to the "Safe database migrations" section in [Database Migrations](/docs/maintenance/db-migrations.md) for details on how to check for and recover from an interrupted migration using a local snapshot. This is the most effective recovery method if a migration was indeed interrupted.
+
+*   **If local recovery is not possible or insufficient:** Download the latest snapshot and resync the node. You can find instructions on [Node Data Snapshots](/intro/node-data-snapshots).
 
 ***My node is missed blocks in the beginning of epochs.***
 
