@@ -1,4 +1,3 @@
----
 id: common-errors
 title: Common Node Errors and Solutions
 sidebar_label: Common Node Errors and Solutions
@@ -45,6 +44,22 @@ Cause 3: Connected to a node that has just connected to the network and doesn’
 
 Solution: Restart your node to find a different peer. You can potentially add any node into the config and use that node to find more peers.
 
+
+***My validator node is panicking with 'Thread count overflowed' or showing 'Invalid shard ID' errors.***
+
+Cause: This critical issue often indicates a problem with thread pool management, particularly in the `partial_witness_validation` thread pool. High `near_thread_pool_max_num_threads` values (e.g., exceeding 4096) for this pool can lead to panics, for instance: `Thread count overflowed the configured max count. Thread index = 4296, max threads = 4096.` This can be exacerbated by mutex contention within processes like `partial_witness_tracker.store_partial_encoded_state_witness`. Concurrently, you might observe `Validator Error: Error selecting validators for a chunk: Invalid shard ID <ID>`. This signifies the node is encountering unexpected shard IDs during chunk validation, likely a symptom of underlying instability caused by the thread pool issue.
+
+You can monitor thread metrics using:
+
+*   `curl -sSL http://127.0.0.1:9100/metrics | grep thread_pool_`
+*   `ps -o nlwp <pid>` (to check total threads for a process).
+
+Solution:
+1.  **Restart the node**: A restart can temporarily alleviate thread pool exhaustion.
+2.  **Monitor thread pool metrics**: Regularly check `near_thread_pool_num_threads` and `near_thread_pool_max_num_threads` for unexpected spikes, especially in `partial_witness_validation`.
+3.  **Check for `Invalid shard ID` warnings**: While `Invalid shard ID` can appear in RPC errors (see RPC Errors documentation), when seen in validator logs as `Error selecting validators for a chunk`, it often points to deeper internal validation issues. If these errors precede a panic, they are likely related to the underlying thread pool problem.
+4.  **Investigate `ChainError(InvalidChunkHeight)` warnings**: You might also see `WARN chunks: Error processing partial encoded chunk: ChainError(InvalidChunkHeight)`. This typically occurs when a node is syncing and receives chunks at or near the current head. While often ignorable and potentially removed in newer `nearcore` versions, frequent occurrences might indicate broader sync or network issues when combined with other errors.
+5.  **Report the issue**: If these issues persist, it indicates a deeper problem with `nearcore` itself. Please file a bug report on Zendesk, https://near-node.zendesk.com/hc/en-us/requests/new, and attach your logs, including `RUST_BACKTRACE=full` logs if possible, for detailed diagnostics.
 
 ***My node can't sync state or stuck in a sync state loop.***
 
@@ -116,11 +131,15 @@ Solution: Restart the node.
 - Bad snapshots: Please raise the issue on [Zendesk](https://near-node.zendesk.com/hc/en-us/requests/new) to alert us.
 - DB migration known issue: If you stop the DB migration, the node will end up in a corrupt state.
 
-***My node shows inconsistent DB State or DB Not Found.***
+***My node shows inconsistent DB State, DB Not Found, or StorageInconsistentState.***
 
-Cause: Inconsistent DB state, DB not found are usually related to corrupt state (see above).
+Cause: These errors, including specific messages like `StorageInconsistentState("Wrong snapshot hash...")`, often indicate that the node has fallen out of sync or is experiencing a corrupt state (see "What are the causes of a node’s corrupt state?" above). This can be due to a combination of node's physical resources and its design.
 
-Solution: Depending on the severity of issue, the node can be restarted to solve for an inconsistent state. If more severe, the node may have to download the latest snapshot and restart.
+Solution:
+
+*   For less severe inconsistencies, restarting the node can resolve the issue.*   If the issue persists or is more severe, such as frequent desynchronization, consider enabling `load_mem_tries_for_tracked_shards` in your `config.json`. Setting `"store.load_mem_tries_for_tracked_shards": true` can help improve synchronization stability by loading state tries into memory. This option is particularly helpful for RPC nodes that require high liveliness.
+
+*   Note: For a detailed example of this configuration in a failover setup, refer to the [Failover/backup node instruction](/validator/failover-node-instruction) documentation.*   If the node remains out of sync, or the DB is severely corrupted, you may need to download the latest snapshot and restart the node. We are actively working on improving node synchronization stability.
 
 
 ***My node is missed blocks in the beginning of epochs.***
