@@ -77,6 +77,7 @@ Check whether state sync is enabled, and check whether it's configured to get st
 If all seems to be configured fine, then disable state sync (set `"state_sync_enabled": false` in `config.json`) and try again.
 If that doesn't help, then restart from a backup data snapshot.
 
+5. Avoid interrupting the node during state synchronization. Stopping or restarting the 'neard' process while state sync is in progress can lead to an inconsistent database state, requiring a full resync from scratch. Allow the state sync process to complete uninterrupted.
 ## Running a validator that tracks a single shard
 
 Enable State Sync as explained above.
