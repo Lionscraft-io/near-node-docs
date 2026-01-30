@@ -1,4 +1,3 @@
----
 id: common-errors
 title: Common Node Errors and Solutions
 sidebar_label: Common Node Errors and Solutions
@@ -109,6 +108,21 @@ Cause: This is infrequently observed but sometimes happens. A node starts to sen
 
 Solution: Restart the node.
 
+***My node crashes with "Thread count overflowed" panic.***
+
+Cause: This panic occurs when a third-party library (`sharded-slab`) used internally by the node exceeds its hardcoded maximum thread limit (e.g., 4096). Even if the system's overall thread limits are high, this application-specific limit can be reached, causing the node to crash. This could also indicate an underlying thread leak within the `neard` process.
+
+Solution:
+1.  **Increase MAX_THREADS:** To mitigate this, the `MAX_THREADS` limit within the `sharded-slab` dependency can be increased. This typically involves modifying your node's build configuration. For example, you might override the `DefaultConfig::MAX_THREADS` to a higher value (e.g., `32768` or more) via a `[patch.crates-io]` entry in your `Cargo.toml` or by providing a custom `Config` trait implementation for `sharded-slab`. Consult the `nearcore` repository or official release notes for the recommended approach to apply such a patch.
+
+2.  **Monitor Thread Count:** To help identify if a thread leak is occurring, regularly monitor the number of threads used by your `neard` process. You can use system commands for this:
+
+    *   Find the `neard` process ID: `pgrep neard`
+    *   List and count threads for that process ID (replace `<pid>` with the actual ID): `ps -Lf <pid> | wc -l`
+    Tracking this count over time can reveal if threads are steadily increasing without being released.
+
+3.  **Report to NEAR team:** If you experience this crash repeatedly, or if your monitoring indicates a continuous increase in thread count, please report the issue to the NEAR team via Zendesk (https://near-node.zendesk.com/hc/en-us/requests/new), including your logs and any thread count monitoring data. This helps in investigating potential thread leaks and incorporating a permanent fix into future releases.
+
 ***What are the causes of a node’s corrupt state?***
 
 - Late upgrade due to a different protocol version transition
@@ -118,10 +132,10 @@ Solution: Restart the node.
 
 ***My node shows inconsistent DB State or DB Not Found.***
 
-Cause: Inconsistent DB state, DB not found are usually related to corrupt state (see above).
+Cause:
 
-Solution: Depending on the severity of issue, the node can be restarted to solve for an inconsistent state. If more severe, the node may have to download the latest snapshot and restart.
-
+Inconsistent DB state and "DB Not Found" errors are usually related to corrupt state. This frequently occurs if the node is stopped or crashes during an active state synchronization process, or if an epoch change interrupts state part downloading. RPC queries made to such a node might return "UNKNOWN_BLOCK" errors.
+Solution: If the node was stopped during state sync, simply restarting the node may not be sufficient. For severe inconsistencies or repeated "DB Not Found" errors after an interrupted sync, it's often necessary to clear the node's data directory and restart the state sync from a fresh initialization or by downloading the latest snapshot. Ensure sufficient memory and stable network conditions for a complete sync.
 
 ***My node is missed blocks in the beginning of epochs.***
 
@@ -154,6 +168,30 @@ Since archival node needs all blocks, it will download blocks directly after dow
 3. Download Headers to 100%
 4. Download Blocks
 
+### Post-Upgrade Performance Issues: I/O and Transaction Processing
+After a node upgrade, you might observe performance changes like a spike in I/O utilization, leading to bottlenecks, especially for transaction processing and elevated transaction (`tx`) response times.
+
+**Common Causes:**
+*   **Database Migrations:** New `nearcore` versions may involve intensive database read/write operations.
+
+*   **Altered Data Access Patterns:** Protocol changes can increase node interaction with storage.
+
+*   **State Sync/Resharding:** Processing large data volumes during these events.
+
+*   **Suboptimal Disk Configuration:** Insufficient IOPS for the current workload.
+
+**Solutions & Monitoring:**
+
+1.  **Monitor Disk I/O:** Use tools like `iostat`, `atop`, or cloud-provider monitoring to track read/write operations, latency, and queue depth. High `await` time or `%util` near 100% indicates a bottleneck.
+2.  **Optimize Storage:**
+    *   **Faster Drives:** Use high-performance NVMe SSDs, especially for RPC nodes.
+
+*   **Provisioned IOPS:** Increase provisioned IOPS for cloud storage volumes.
+
+*   **Separate Disks:** Ensure hot data (for split-storage/archival) is on the fastest storage.
+3.  **Review Node Logs:** Look for database, state processing, or slow I/O related warnings.
+4.  **Check `nearcore` Metrics:** Monitor RocksDB metrics (e.g., `near_rocksdb_write_wal_latency_bucket`) for database write performance.
+5.  **Consult Release Notes:** Always review `nearcore` release notes for known performance impacts or recommended configuration changes related to I/O or database behavior.
 
 ## Still seeing an issue with your node?
 Please find a Bug Report on Zendesk, https://near-node.zendesk.com/hc/en-us/requests/new, to the NEAR team, and attach your logs.
