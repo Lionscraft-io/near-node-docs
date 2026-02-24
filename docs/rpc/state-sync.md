@@ -77,6 +77,7 @@ Check whether state sync is enabled, and check whether it's configured to get st
 If all seems to be configured fine, then disable state sync (set `"state_sync_enabled": false` in `config.json`) and try again.
 If that doesn't help, then restart from a backup data snapshot.
 
+4. Be aware of epoch changes during state sync. When an epoch changes, nodes in the network may stop serving state parts for the older epoch. If your node is performing a lengthy state sync across an epoch boundary, this can cause the sync process to slow down significantly or fail, potentially leading to a 'DB Not Found Error'. It is advisable to start state sync with ample time before an anticipated epoch change or be prepared to restart the sync if issues arise during an epoch transition.
 ## Running a validator that tracks a single shard
 
 Enable State Sync as explained above.
