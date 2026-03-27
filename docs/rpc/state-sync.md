@@ -98,3 +98,5 @@ of validators.
 Note that in different epochs a validator may be assigned to different shards. A
 node switches tracked shards by using the State Sync mechanism for a single
 shard. See [catchup](https://github.com/near/nearcore/blob/master/docs/architecture/how/sync.md#catchup).
+
+- **Geographical Node Distribution and Sync Performance:** The speed of node synchronization can be significantly affected by your node's geographical location relative to the distribution of other active NEAR network peers. Regions with fewer NEAR nodes (e.g., some parts of APAC) may experience slower initial sync times, even with optimal hardware and network configuration, due to longer data transfer routes and fewer available peers. If you encounter unexpectedly slow syncs, consider the regional density of NEAR nodes.
