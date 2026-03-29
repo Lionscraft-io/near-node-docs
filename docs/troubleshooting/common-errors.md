@@ -1,4 +1,3 @@
----
 id: common-errors
 title: Common Node Errors and Solutions
 sidebar_label: Common Node Errors and Solutions
@@ -48,9 +47,18 @@ Solution: Restart your node to find a different peer. You can potentially add an
 
 ***My node can't sync state or stuck in a sync state loop.***
 
-Cause: Potentially use a wrong nearcore release.
+Cause:
+1.  **Nearcore Release Regression:** A known regression in older `nearcore` versions (e.g., 2.10.3 without a specific patch) caused state sync performance issues, often leading to the database stopping growth, epoch sync not catching up, and the node restarting the sync process.
+2.  **Specific Error Logs:** You might observe errors like "ERROR blocks_delay_tracker", "WARN near_chain::chain: get_new_flat_storage_head could not get last final block", or "ERROR state_snapshot: Failed to move FlatStorage head".
+3.  **Resource Limitations:** Insufficient disk I/O, CPU, or memory can also lead to slow or stalled state synchronization.
+4.  **Network Instability:** Unstable network connection to peers can disrupt the state sync process.
 
-Solution: Fix the nearcore release: https://github.com/near/nearcore/releases, and please also check the details on the node setup.
+Solution:
+1.  **Upgrade `nearcore`:** Ensure you are running `nearcore` version 2.10.4 or newer. If you are on an older `2.10.x` release, apply the specific commit `ad1934586f506ebdb0be72380c31a560bc1531d9` if a full upgrade isn't immediately possible. This commit significantly improves state sync performance by increasing the number of threads for state sync tasks.
+2.  **Monitor Sync Phases:** After initial state download (which can take several hours), the node transitions to downloading blocks. If the sync appears to restart automatically after "State sync done" logs, or if you see repeated errors related to block tracking or flat storage head, it indicates an issue.
+3.  **Check Resources:** Ensure your node meets the recommended hardware specifications, especially for disk I/O.
+4.  **Review Network:** Verify your network connection to peers is stable.
+5.  **Clean Sync (if stuck):** If the node remains stuck in a loop despite upgrading, clearing `~/.near/data` and starting a fresh sync might be necessary.
 
 ***My node is stuck on a block.***
 
@@ -98,10 +106,9 @@ Solution: Be fully synced, Wait 2 epochs and then ping again.
 
 ***When the main node failsover to the backup node, the back node is having issues and is falling behind and missing all blocks.***
 
-Cause: This issue happens frequently due to the config.json in the backup node isn’t set up properly.
+Cause: This issue frequently occurs when the backup node's `config.json` is not set up correctly, or an epoch sync was missed after configuration changes.
 
-Solution: The backup node should track all shards. The default config.json during initialization has `"tracked_shards": []`. Please update the `config.json` to include `"tracked_shards": [0]` in both the primary and backup node. You must make this update to both the primary node and backup node.
-
+Solution: For detailed and up-to-date instructions on setting up a failover node, including `ShadowValidator` configurations and required resync procedures, please refer to the dedicated guide: [How to set up Failover/Backup node](/validator/failover-node-instruction). This guide covers modern failover strategies and prevents common pitfalls.
 
 ***My node sends many request and has memory usage spike.***
 
@@ -154,6 +161,32 @@ Since archival node needs all blocks, it will download blocks directly after dow
 3. Download Headers to 100%
 4. Download Blocks
 
+### Troubleshooting Node Crashes After an Upgrade
+
+**Scenario:** Your producer node crashed after a binary version upgrade and restart.
+
+**Initial Steps:**
+
+1.  **Collect Logs:** As demonstrated in the conversation, collecting logs is crucial. Gather:
+
+    *   Logs from the initial state sync (if applicable).
+
+*   Logs from the period when the node was validating properly.
+
+*   Logs specifically from the fatal restart event and immediately preceding the crash.
+2.  **Review Logs for Keywords:** Look for terms like "panic", "fatal", "error", "corrupt state", "DB error", "out of memory", "incompatible", or specific version mismatch warnings.
+3.  **Check Version Compatibility:** Ensure the new binary version is fully compatible with your current chain state and protocol version. Refer to release notes for specific requirements.
+4.  **Disk Space:** Verify sufficient disk space. An upgrade might require temporary additional space for migration or new data structures.
+5.  **Corrupt State:** If logs indicate a corrupt database state, refer to the "My node shows inconsistent DB State or DB Not Found" section for solutions, which often involves downloading a recent snapshot and re-syncing.
+6.  **Temporary Rollback (if safe and possible):** If the upgrade immediately led to a crash and no significant state changes have occurred on the network that would prevent it, consider temporarily reverting to the previous working binary version to stabilize the node while you investigate the logs further. This should only be done with extreme caution and understanding of potential network impact.
+7.  **Resource Exhaustion:** Check for spikes in CPU, memory, or disk I/O around the crash time. Insufficient resources for the new binary could be a cause.
+
+**Solution (General):**
+*   **Restart:** Often, a simple restart can resolve transient issues.
+
+*   **Epoch Sync Recovery:** If the DB is corrupt, re-sync your node.
+
+*   **Seek Community / Support:** If you're unable to diagnose or resolve the issue, follow the guidance in the "Still seeing an issue with your node?" section to submit a bug report with your collected logs.
 
 ## Still seeing an issue with your node?
 Please find a Bug Report on Zendesk, https://near-node.zendesk.com/hc/en-us/requests/new, to the NEAR team, and attach your logs.
