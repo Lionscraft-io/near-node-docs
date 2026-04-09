@@ -1,4 +1,3 @@
----
 id: state-sync
 title: State Sync
 sidebar_label: State Sync Configuration
@@ -58,24 +57,23 @@ The file will be available at `/tmp/config.json`.
 
 If you notice that your node runs state sync and it hasn't completed after 3 hours, please check the following:
 
-1. Config options related to the state sync in your `config.json` file:
-* `state_sync_enabled`
-* `state_sync`
-* `consensus.state_sync_timeout`
-* `tracked_shards`
-* `tracked_accounts`
-* `tracked_shard_schedule`
-* `archive`
-* `block_fetch_horizon`
+1.  **Config options related to the state sync in your `config.json` file:**
+    *   `state_sync_enabled`
+    *   `state_sync`
+    *   `consensus.state_sync_timeout`
+    *   `tracked_shards`
+    *   `tracked_accounts`
+    *   `tracked_shard_schedule`
+    *   `archive`
+    *   `block_fetch_horizon`
 
-The best way to see the exact config values used is to visit a debug page of your node: `http://127.0.0.1:3030/debug/client_config`
+    The best way to see the exact config values used is to visit a debug page of your node: `http://127.0.0.1:3030/debug/client_config`
 
-Check whether state sync is enabled, and check whether it's configured to get state parts from the right location mentioned above.
+    Check whether state sync is enabled, and check whether it's configured to get state parts from the right location mentioned above.
 
-2. Has your node ran out of available disk space?
+2.  **Monitor progress via metrics:** While state syncing, you can follow its progress by looking at the `/metrics` endpoint for `near_state_sync_download_result`. This can provide insight into whether the sync is actively processing.
 
-If all seems to be configured fine, then disable state sync (set `"state_sync_enabled": false` in `config.json`) and try again.
-If that doesn't help, then restart from a backup data snapshot.
+3.  **Has your node ran out of available disk space?** Even if your physical disk has ample space, a node might encounter issues that halt sync after processing a certain amount of data (e.g., 300-400GB) due to underlying database corruption, I/O performance bottlenecks, or specific panics (e.g., 'MissingBlock' or 'Mailbox closed' as referenced in common-errors.md) that prevent further writes. Check your node logs for specific error messages or panics around the point of failure. If the issue persists, disable state sync (set `"state_sync_enabled": false` in `config.json`) and try again. If that doesn't help, or if logs indicate corruption, restart from a backup data snapshot or download the latest available snapshot.
 
 4. Be aware of epoch changes during state sync. When an epoch changes, nodes in the network may stop serving state parts for the older epoch. If your node is performing a lengthy state sync across an epoch boundary, this can cause the sync process to slow down significantly or fail, potentially leading to a 'DB Not Found Error'. It is advisable to start state sync with ample time before an anticipated epoch change or be prepared to restart the sync if issues arise during an epoch transition.
 ## Running a validator that tracks a single shard
